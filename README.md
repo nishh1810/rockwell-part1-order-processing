@@ -69,3 +69,13 @@ tests/
 ├── handler.test.ts     ← Test suite
 └── fixtures/           ← Sample order payloads
 ```
+
+## Fix Summary
+
+The three production bugs were fixed in:
+
+`src/handler.ts`: ERP SKU mapping failures are now handled explicitly instead of being swallowed and causing a later undefined-data crash.
+`src/handler.ts`: The successful post-ERP DynamoDB phase update is now awaited before the Lambda returns.
+`src/services/erp-client.ts`: SKU mapping pagination now continues when a page is exactly full, so mappings on later pages are included.
+
+Each fix has a short inline comment above the changed code explaining the bug, production impact, and how it was found.
