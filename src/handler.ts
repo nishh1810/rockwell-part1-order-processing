@@ -64,6 +64,14 @@ async function processRecord(record: SQSRecord): Promise<void> {
   try {
     skuMappings = await getSkuMappings();
   } catch (err) {
+    // The old code swallowed ERP mapping-fetch failures, leaving skuMappings
+    // undefined and causing a misleading runtime crash later in the loop. In
+    // production that would hide the real ERP outage and make retries harder
+    // to diagnose; I found it by reading this empty catch block and confirmed
+    // it with the ERP failure test.
+    console.error(`Failed to fetch ERP SKU mappings for ${order.orderId}:`, err);
+    await updateOrderPhase(order.orderId, "A0", `ERP mapping fetch failed: ${(err as Error).message}`);
+    return;
   }
 
   // Step 5: Build and create sales order in ERP
@@ -106,7 +114,11 @@ async function processRecord(record: SQSRecord): Promise<void> {
     const erpSalesOrderId = await createSalesOrder(erpOrder);
     console.log(`Created ERP sales order: ${erpSalesOrderId} for order ${order.orderId}`);
 
-    updateOrderPhase(order.orderId, "A1");
+    // The previous fire-and-forget update let the Lambda return before DynamoDB
+    // recorded the successful ERP handoff. In production that could leave
+    // orders looking unprocessed or make duplicate retries possible; I found it
+    // from the failing async test and verified it by tracing this missing await.
+    await updateOrderPhase(order.orderId, "A1");
   } catch (err) {
     console.error(`Failed to create ERP sales order for ${order.orderId}:`, err);
     await updateOrderPhase(order.orderId, "A0", `ERP creation failed: ${(err as Error).message}`);

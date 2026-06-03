@@ -27,7 +27,11 @@ export async function getSkuMappings(): Promise<SkuMapping[]> {
     const data = (await response.json()) as { mappings: SkuMapping[] };
     allMappings.push(...data.mappings);
 
-    hasMore = data.mappings.length > 50;
+    // The old boundary check stopped when a page had exactly 50 mappings, even
+    // though the ERP pages are sized at 50 and a full page can mean another
+    // page exists. In production that would skip valid SKUs on later pages; I
+    // found it by comparing this condition with the pagination test fixture.
+    hasMore = data.mappings.length === 50;
 
     page++;
   }
